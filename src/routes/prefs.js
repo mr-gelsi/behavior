@@ -45,3 +45,17 @@ add('DELETE', '/api/me/nav-order', 'any', async (c) => {
   await run(c.env, "DELETE FROM user_prefs WHERE user_type = ? AND user_ref = ? AND key = 'nav_order'", type, ref);
   return { ok: true };
 });
+
+// Sound effects for teachers and admins (on unless they turn it off).
+export async function loadSoundFx(env, session) {
+  if (session.type === 'student') return false;
+  const row = await one(env, "SELECT value FROM user_prefs WHERE user_type = 'staff' AND user_ref = ? AND key = 'sound_fx'", String(session.user.id));
+  return row ? row.value !== 'off' : true;
+}
+add('PUT', '/api/me/sound-fx', 'staff', async (c) => {
+  if (typeof c.body.on !== 'boolean') throw bad('Send on: true or false.');
+  await run(c.env,
+    `INSERT INTO user_prefs (user_type, user_ref, key, value) VALUES ('staff', ?, 'sound_fx', ?)
+     ON CONFLICT (user_type, user_ref, key) DO UPDATE SET value = excluded.value`, String(c.user.id), c.body.on ? 'on' : 'off');
+  return { ok: true, on: c.body.on };
+});

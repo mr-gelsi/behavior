@@ -1,4 +1,4 @@
-# Behavior Tracker
+# Pioneer P5 Bank
 
 A private website for a middle school (grades 6–8) to:
 
@@ -188,7 +188,7 @@ npm install
 cp .dev.vars.example .dev.vars     # then edit the two values
 npm run db:migrate:local
 npm run dev                        # opens http://localhost:8787
-npm test                           # 543 automated checks
+npm test                           # 549 automated checks
 ```
 
 Use Chrome or Firefox locally. Safari refuses sign-in cookies on plain `http://localhost`.
@@ -252,3 +252,7 @@ There is also a demo server with **fake** students for trying every screen: `nod
 - **Parent Letters (menu):** drafts only. The site never sends email. Each letter opens in a window where you can edit the subject and message, **Copy** it, **Open in email app** (fills in your own mail program), and **Mark as sent**. A "Download for mail merge" CSV is also available. Edit the wording under "Edit the letter template" (saved on that computer; Reset restores the default).
 - **Behavior steps letter (every teacher):** pick a week (Monday to Sunday) and a minimum number of steps (default 2). The list shows your students who got that many steps from you that week. Step dates, levels and notes are **left out by default**; two checkboxes add dates/levels, and notes separately. Admins can run it for any teacher. "Sent" is remembered per teacher, per week.
 - **Restroom / water letter (Office staff and Admins only):** counts every trip out of class this school year from all teachers. A student appears when they reach a new warning level (yellow, orange, red or black, using the bands in Admin > Settings). After you mark a letter sent, the student returns only when they move up another level. Exempt students are left out. Teachers cannot see this tab or its data.
+
+## New: coin sound effect
+
+The coin sound (`public/sfx/coins.mp3`) plays for teachers and admins whenever P5 tickets are **awarded**: on the P5 Points page, from a desk's + button, and when awarding a whole class. Fines and reversals are silent. A **Sound on / Sound off** button in the top bar turns it off or on. The choice is saved to each person's account, so it follows them to other computers. It is on by default, and the button plays the sound once when you switch it back on. Browsers sometimes block sound until the page has been clicked once. No new migration is needed.

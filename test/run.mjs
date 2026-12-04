@@ -281,7 +281,7 @@ ok(race.filter((x) => x.status === 200).length === 1 && db.db.prepare('SELECT st
 
 // ------------------------------------------------------------------------------------
 section('Rewards Day: activities, booking, auto-assign');
-r = await call(admin, 'POST', '/api/reward-days', { name: 'Fall Rewards Day', reward_date: '2026-11-20', reward_period_id: per.id, booking_opens_at: iso(-3600e3), booking_closes_at: iso(3600e3) });
+r = await call(admin, 'POST', '/api/reward-days', { name: 'Fall Rewards Day', reward_date: iso(14 * 864e5).slice(0, 10), reward_period_id: per.id, booking_opens_at: iso(-3600e3), booking_closes_at: iso(3600e3) });
 ok(r.data.ok, 'admin creates a Rewards Day');
 const day = db.db.prepare('SELECT id FROM reward_days').get();
 r = await call(teacher, 'POST', `/api/reward-days/${day.id}/activities`, { name: 'Movie', description: 'Popcorn', location: 'Gym', capacity: 2, p5_cost: 5, kind: 'regular' });
@@ -366,7 +366,7 @@ const nowBooking = db.db.prepare("SELECT a.kind FROM reward_bookings b JOIN rewa
 ok(nowBooking && nowBooking.kind === 'nonqual', 'new Step 3 moves a booked qualifier into a non-qual room');
 ok(balanceOf(target) === tBefore + paid, 'and refunds the seat cost', { paid });
 // shortfall
-r = await call(admin, 'POST', '/api/reward-days', { name: 'Tiny rooms', reward_date: '2026-12-01', reward_period_id: per.id, booking_opens_at: iso(-7200e3), booking_closes_at: iso(-3600e3) });
+r = await call(admin, 'POST', '/api/reward-days', { name: 'Tiny rooms', reward_date: iso(15 * 864e5).slice(0, 10), reward_period_id: per.id, booking_opens_at: iso(-7200e3), booking_closes_at: iso(-3600e3) });
 const day2 = db.db.prepare('SELECT id FROM reward_days ORDER BY id DESC').get();
 await call(teacher, 'POST', `/api/reward-days/${day2.id}/activities`, { name: 'Only room', capacity: 1, kind: 'nonqual' });
 await call(admin, 'PATCH', `/api/reward-days/${day2.id}`, { status: 'open' });
@@ -1474,6 +1474,20 @@ r = await call(teacher, 'POST', '/api/parent-reports/sent', { kind: 'restroom', 
 ok(r.status === 403, 'teachers cannot mark restroom letters');
 db.db.exec('DELETE FROM break_log');
 db.db.prepare('UPDATE students SET restroom_exempt = 0 WHERE student_id = 2001').run();
+
+// ------------------------------------------------------------------------------------
+section('Sound effects preference');
+r = await call(teacher, 'GET', '/api/me');
+ok(r.data.prefs.sound_fx === true, 'sound effects are on by default for teachers');
+r = await call(teacher, 'PUT', '/api/me/sound-fx', { on: false });
+ok(r.data.ok && (await call(teacher, 'GET', '/api/me')).data.prefs.sound_fx === false, 'a teacher can turn sound effects off and it is remembered');
+ok((await call(admin, 'GET', '/api/me')).data.prefs.sound_fx === true, 'another account is not affected');
+r = await call(teacher, 'PUT', '/api/me/sound-fx', { on: 'yes' });
+ok(r.status === 400, 'only true or false is accepted');
+r = await call(teacher, 'PUT', '/api/me/sound-fx', { on: true });
+ok((await call(teacher, 'GET', '/api/me')).data.prefs.sound_fx === true, 'and back on');
+r = await call(eStu, 'PUT', '/api/me/sound-fx', { on: true });
+ok(r.status === 403 || r.status === 401, 'students cannot use the sound setting');
 
 // ------------------------------------------------------------------------------------
 section('Export and audit');

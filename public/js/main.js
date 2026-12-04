@@ -7,6 +7,7 @@ import { studentHome, studentStore, studentSeat } from './views-student.js';
 import { icon } from './icons.js';
 import { breaksStaff, studentTimer, openBreakModal } from './views-breaks.js';
 import { classesList, classDetail, studentClasses } from './views-classes.js';
+import { playCoins, soundOn } from './sfx.js';
 import { parents } from './views-parents.js';
 import { studentEquipment, equipmentStaff, studentJobs, studentLeader } from './views-extras.js';
 
@@ -23,7 +24,7 @@ async function showLogin(message) {
   const paint = () => {
     mount(root, h`<div class="login-wrap"><div class="login-card">
       <div class="logo-tile login-logo"><img src="/logo.png" width="640" height="289" alt="Panther logo"></div>
-      <h1 class="login-title">Behavior Tracker</h1>
+      <h1 class="login-title">Pioneer P5 Bank</h1>
       ${setup ? h`<p class="muted">Welcome! Create the first Admin account to get started. You\u2019ll need the setup token from your Cloudflare settings.</p>
         <div class="field"><label for="su_t">Setup token</label><input type="password" id="su_t" autocomplete="off"></div>
         <div class="field"><label for="su_n">Your name</label><input type="text" id="su_n" autocomplete="name"></div>
@@ -182,17 +183,35 @@ function shell() {
   navDraft = null;
   const who = staff ? me.user.role[0].toUpperCase() + me.user.role.slice(1) : 'Student';
   mount(root, h`<div class="app">
-    <aside class="sidebar" id="sidebar" aria-label="Main navigation"><div class="brand"><span class="logo-tile"><img src="/logo.png" width="640" height="289" alt="Panther logo"></span><span>BEHAVIOR<br>TRACKER</span></div>
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation"><div class="brand"><span class="logo-tile"><img src="/logo.png" width="640" height="289" alt="Panther logo"></span><span>PIONEER<br>P5 BANK</span></div>
       <div class="nav-edit-bar no-print" id="navbar"></div>
       <nav class="nav" id="nav" aria-label="Pages"></nav>
       <div class="nav-tools no-print" id="navtools"></div>
       <div class="sidebar-foot">${me.settings.school_name}<br>${staff ? h`<a class="c-inherit" href="#/password">Change password</a>` : h`<a class="c-inherit" href="#/me" id="stuPw">${me.needs_password ? 'Create a password' : 'Change password'}</a>`}</div></aside>
     <div class="main">
-      <header class="topbar"><div class="title"><button class="menu-btn" id="menu" aria-label="Open menu">${icon('menu', 22)}</button><span class="title-text">Behavior Tracker Command Center</span></div>
+      <header class="topbar"><div class="title"><button class="menu-btn" id="menu" aria-label="Open menu">${icon('menu', 22)}</button><span class="title-text">Pioneer P5 Bank Command Center</span></div>
         <div class="right-side">
           ${staff ? h`<label for="yearsel" class="hidden">School year</label><select class="year-select" id="yearsel">${me.years.map((y) => h`<option value="${y}" ${y === state.year ? raw('selected') : ''}>${y}</option>`)}</select>` : ''}
-          ${staff ? '' : h`<button class="top-btn" id="leaveClass" type="button">${icon('drop', 18)}<span class="top-btn-text">Restroom / Water</span></button>`}<span class="role-label">${who}</span><button class="signout" id="signout">Sign out</button><span class="pill-status" id="sync-pill">\u2713 Synced</span></div></header>
+          ${staff ? h`<button class="top-btn sfx-btn" id="sfxbtn" type="button"></button>` : ''}${staff ? '' : h`<button class="top-btn" id="leaveClass" type="button">${icon('drop', 18)}<span class="top-btn-text">Restroom / Water</span></button>`}<span class="role-label">${who}</span><button class="signout" id="signout">Sign out</button><span class="pill-status" id="sync-pill">\u2713 Synced</span></div></header>
       <main class="page" id="page" tabindex="-1"></main></div></div>`);
+  const drawSfx = () => {
+    const b = $('#sfxbtn', root);
+    if (!b) return;
+    const on = soundOn();
+    mount(b, h`${icon(on ? 'volume' : 'volumeoff', 18)}<span class="top-btn-text">Sound ${on ? 'on' : 'off'}</span>`);
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? 'Sound effects are on. Press to turn off.' : 'Sound effects are off. Press to turn on.');
+    b.title = on ? 'Sound effects on' : 'Sound effects off';
+  };
+  drawSfx();
+  if ($('#sfxbtn', root)) $('#sfxbtn', root).addEventListener('click', async () => {
+    const next = !soundOn();
+    try {
+      await api('/me/sound-fx', { method: 'PUT', body: { on: next } });
+      state.me.prefs.sound_fx = next; drawSfx();
+      if (next) playCoins(true);
+    } catch (e) { fail(e); }
+  });
   drawNav();
   wireNavEditing();
   $('#menu', root).addEventListener('click', () => document.body.classList.toggle('menu-open'));

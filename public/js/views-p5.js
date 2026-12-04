@@ -1,3 +1,4 @@
+import { playCoins } from './sfx.js';
 import {
   state, api, h, raw, mount, $, $$, toast, fail, modal, confirmBox, fmtDate, fmtMD, fmtDT, studentPicker, hashQuery,
   loadCategories, catChip, lastFirst,
@@ -156,6 +157,7 @@ export async function p5(el) {
         note: $('#note', el).value || null, date: $('#pd', el).value,
         step: addStep ? { add: true, level: stepLevel, period: $('#sp', el).value || null } : undefined,
       } });
+      if (form.mode === 'award') playCoins();
       const one = r.results.length === 1 ? ` New balance: ${r.results[0].balance}.` : '';
       toast(`${form.mode === 'award' ? 'Awarded' : 'Fined'} ${form.amount} ${cat.name} point${form.amount === 1 ? '' : 's'}${addStep ? ' and added a step' : ''}.${one}`);
       picker.clear(); $('#note', el).value = '';

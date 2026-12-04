@@ -7,7 +7,7 @@ import {
   assertNotLocked, recordFailure, clearFailures,
 } from '../lib/auth.js';
 import { json } from '../lib/util.js';
-import { loadNavOrder } from './prefs.js';
+import { loadNavOrder, loadSoundFx } from './prefs.js';
 
 const STAFF_HOURS = 12;
 const STUDENT_HOURS = 8;
@@ -87,7 +87,7 @@ add('POST', '/api/logout', 'any', async ({ env, session }) => {
 add('GET', '/api/me', 'any', async ({ env, session, user, student }) => {
   const settings = await getSettings(env);
   const today = todayStr(env);
-  const prefs = { nav_order: await loadNavOrder(env, session) };
+  const prefs = { nav_order: await loadNavOrder(env, session), sound_fx: await loadSoundFx(env, session) };
   if (student) {
     const pw = await one(env, 'SELECT pw_hash FROM students WHERE student_id = ?', student.student_id);
     return { type: 'student', student, settings: { school_name: settings.school_name }, today, prefs, needs_password: !(pw && pw.pw_hash) };

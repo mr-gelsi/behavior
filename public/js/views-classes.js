@@ -4,6 +4,7 @@ import {
 import { icon } from './icons.js';
 import { randomInt, targetRotation, sliceAtPointer, TAU } from './spinner-core.js';
 import { itemForm } from './views-p5.js';
+import { playCoins } from './sfx.js';
 import { jobsTab } from './views-extras.js';
 
 const loading = (el) => mount(el, h`<div class="spinner">Loading\u2026</div>`);
@@ -387,6 +388,7 @@ async function deskReward(m, mode, done) {
         mode, student_ids: [m.student_id], category_id: cat.id, amount, note: $('#dn', dlg.el).value || null, date: me.today,
         step: addStep ? { add: true, level } : undefined } });
       m.balance = r.results[0].balance;
+      if (award) playCoins();
       state.deskAmount = amount;
       dlg.close();
       toast(`${award ? 'Awarded' : 'Fined'} ${amount} ${cat.name} point${amount === 1 ? '' : 's'}${addStep ? ' and added a step' : ''}. ${m.first_name}: ${m.balance} P5.`);
@@ -487,6 +489,7 @@ async function classReward(d, mode, done) {
       const bal = new Map(r.results.map((x) => [x.student_id, x.balance]));
       d.members.forEach((m) => { if (bal.has(m.student_id)) m.balance = bal.get(m.student_id); });
       state.classAmount = amount;
+      if (award) playCoins();
       dlg.close();
       toast(`${award ? 'Awarded' : 'Fined'} ${amount} ${cat.name} point${amount === 1 ? '' : 's'} ${award ? 'to' : 'from'} ${ids.length} student${ids.length === 1 ? '' : 's'}${addStep ? ' and added a step to each' : ''}.`);
       done();

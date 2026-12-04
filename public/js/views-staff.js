@@ -29,7 +29,7 @@ export async function dashboard(el) {
 
   mount(el, h`
     <h1>Good ${greet}, ${first}! \ud83d\udc4b</h1>
-    <p class="muted">${state.me.settings.school_name} \u2022 Behavior Tracker \u2022 ${d.year}</p>
+    <p class="muted">${state.me.settings.school_name} \u2022 Pioneer P5 Bank \u2022 ${d.year}</p>
 
     ${d.banners.map((b) => h`<div class="banner ${b.kind}">${b.text} <a href="${b.link}">${b.link_text} \u2192</a></div>`)}
 
