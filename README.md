@@ -3,6 +3,7 @@
 A private website for a middle school (grades 6–8) to:
 
 - record behavior **steps (1–5)** and see dashboards by grade,
+- show a **dashboard for each role**: Admin and Office staff see the whole school (steps by grade and Rewards Period, P5 totals, restroom/water check-outs); teachers see their own steps, P5 awards and fines, what their classes spent, quick-action buttons, and counts of breaks and charger/computer check-outs with top users,
 - compare **steps by month across three school years**,
 - list the students who **don't qualify for Rewards Day** (any Step 2 or higher, or two or more Step 1s),
 - award or fine **P5 points** (Prompt, Prepared, Positive, Polite, Productive), optionally adding a step with a fine,
@@ -188,7 +189,7 @@ npm install
 cp .dev.vars.example .dev.vars     # then edit the two values
 npm run db:migrate:local
 npm run dev                        # opens http://localhost:8787
-npm test                           # 588 automated checks
+npm test                           # 600 automated checks
 ```
 
 Use Chrome or Firefox locally. Safari refuses sign-in cookies on plain `http://localhost`.

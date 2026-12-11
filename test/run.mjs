@@ -177,7 +177,7 @@ section('Grade tabs, dashboard, monthly, reward-day report');
 r = await call(teacher, 'GET', '/api/grade/6?year=2026-27');
 ok(r.data.students.length === 3 && r.data.totals.s1 === 2 && r.data.totals.s2 === 1 && r.data.totals.total === 3, 'grade 6 totals', r.data.totals);
 ok(r.data.students.find((s) => s.student_id === 1003).total === 0, 'students with zero steps still listed');
-r = await call(teacher, 'GET', '/api/dashboard?year=2026-27');
+r = await call(admin, 'GET', '/api/dashboard?year=2026-27');
 ok(r.data.steps[1].students === 3 && r.data.steps[1].by_grade[6] === 1 && r.data.steps[1].by_grade[8] === 2, 'dashboard counts unique students per step by grade', r.data.steps[1]);
 ok(r.data.steps[1].events === 5 && r.data.steps[2].students === 1, 'dashboard event counts', r.data.steps[1]);
 r = await call(admin, 'POST', '/api/reward-periods', { name: 'Rewards 2', start_date: '2026-10-01', end_date: '2026-10-30' });
@@ -1586,6 +1586,46 @@ ok(r.data.ok, 'with the pair removed, both can be out together');
 db.db.exec('DELETE FROM break_log; DELETE FROM equipment_log;');
 
 // ------------------------------------------------------------------------------------
+section('Role-based dashboard');
+{
+  const dm = db.db.prepare("SELECT strftime('%Y-%m-%d','now') AS d").get().d;
+  const dmUser = (e) => db.db.prepare('SELECT id FROM users WHERE email=?').get(e).id;
+  db.db.exec('DELETE FROM break_log; DELETE FROM equipment_log;');
+  const ins = db.db.prepare('INSERT INTO break_log (student_id, reason, break_date, left_at, returned_at, released_by, status, return_method, school_year) VALUES (?,?,?,?,?,?,?,?,?)');
+  const sy2 = '2026-27';
+  for (let i = 0; i < 3; i++) ins.run(1001, 'restroom', dm, dm + 'T10:00:00Z', dm + 'T10:05:00Z', dmUser('teach2@school.org'), 'returned', 'staff', sy2);
+  ins.run(1002, 'water', dm, dm + 'T11:00:00Z', dm + 'T11:02:00Z', dmUser('teach2@school.org'), 'returned', 'staff', sy2);
+  db.db.prepare("INSERT INTO equipment_log (student_id, item, log_date, checked_out_at, returned_at, released_by, status, return_method, school_year) VALUES (1001,'charger',?,?,?,?, 'returned','staff',?)").run(dm, dm + 'T09:00:00Z', dm + 'T09:30:00Z', dmUser('teach2@school.org'), sy2);
+
+  let dr = await call(admin, 'GET', '/api/dashboard?year=2026-27');
+  ok(dr.data.view === 'full' && dr.data.breaks && dr.data.breaks.today === 4 && dr.data.breaks.restroom === 3 && dr.data.breaks.water === 1, 'admin dashboard has the restroom/water check-out cell', dr.data.breaks);
+  ok(dr.data.steps[1].events >= 5 && dr.data.periods.length >= 1, 'admin dashboard keeps the school-wide steps and periods', { e: dr.data.steps[1].events, p: dr.data.periods.length });
+  dr = await call(offSess, 'GET', '/api/dashboard?year=2026-27');
+  ok(dr.data.view === 'full' && dr.data.breaks.month === 4, 'office staff get the full dashboard');
+
+  // teacher: scoped to own steps, no periods, own awards
+  dr = await call(teacher, 'GET', '/api/dashboard?year=2026-27');
+  ok(dr.data.view === 'teacher' && dr.data.breaks === null && dr.data.periods.length === 0, 'teacher gets the personal view without school-wide periods');
+  const tUser = db.db.prepare("SELECT email FROM users WHERE id = (SELECT id FROM users WHERE email = ?)").get('teacher@school.org');
+  const mineCount = db.db.prepare("SELECT COUNT(*) c FROM steps WHERE created_by = ? AND school_year='2026-27'").get(tUser ? tUser.email : 'x').c;
+  const mineEvents = [1,2,3,4,5].reduce((n, l) => n + dr.data.steps[l].events, 0);
+  ok(mineEvents <= db.db.prepare("SELECT COUNT(*) c FROM steps WHERE school_year='2026-27'").get().c && mineEvents >= mineCount, 'teacher step totals are only their own', { mineEvents, mineCount });
+  const t2 = await call(teacher2, 'GET', '/api/dashboard?year=2026-27');
+  const t2Own = db.db.prepare("SELECT COUNT(*) c FROM steps WHERE school_year='2026-27' AND created_by = 'teach2@school.org'").get().c;
+  ok([1,2,3,4,5].reduce((n, l) => n + t2.data.steps[l].events, 0) >= t2Own && [1,2,3,4,5].reduce((n, l) => n + t2.data.steps[l].events, 0) < db.db.prepare("SELECT COUNT(*) c FROM steps WHERE school_year='2026-27'").get().c, 'a teacher sees only their own steps, not the whole school', { t2Own });
+  ok(t2.data.p5.awarded === 0 && t2.data.p5.fined === 0 && t2.data.p5.top_category === null, 'a teacher sees none of the other teachers\' awards');
+  ok(t2.data.mine.breaks.month === 4 && t2.data.mine.breaks.restroom === 3 && t2.data.mine.breaks.water === 1, 'break counts include trips they checked out', t2.data.mine.breaks);
+  ok(t2.data.mine.breaks.top[0].student_id === 1001 && t2.data.mine.breaks.top[0].n === 3, 'top break users are ranked', t2.data.mine.breaks.top);
+  ok(t2.data.mine.equipment.month === 1 && t2.data.mine.equipment.charger === 1 && t2.data.mine.equipment.top[0].student_id === 1001, 'check-out counts and top users appear');
+  ok(dr.data.mine.breaks.month >= 3, 'students in the teacher\'s classes are counted too', dr.data.mine.breaks);
+
+  // own awards
+  r = await call(teacher2, 'POST', '/api/p5', { mode: 'award', student_ids: [1001], category_id: db.db.prepare('SELECT id FROM p5_categories ORDER BY sort LIMIT 1').get().id, amount: 4, note: 'dash' });
+  dr = await call(teacher2, 'GET', '/api/dashboard?year=2026-27');
+  ok(dr.data.p5.awarded === 4 && dr.data.p5.top_category && dr.data.p5.top_category.points === 4, 'teacher awards and top category count only their own', dr.data.p5);
+  db.db.exec('DELETE FROM break_log; DELETE FROM equipment_log;');
+}
+
 section('Export and audit');
 r = await call(admin, 'GET', '/api/admin/export?table=students');
 ok(typeof r.data === 'string' && r.data.startsWith('student_id,') && !/pin_hash|hmac\$/.test(r.data), 'student export never includes PIN hashes');

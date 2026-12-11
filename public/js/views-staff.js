@@ -22,6 +22,7 @@ export async function dashboard(el) {
   const hr = new Date().getHours();
   const greet = hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening';
   const levels = [1, 2, 3, 4, 5];
+  if (d.view === 'teacher') return teacherDashboard(el, d, r, first, greet, levels);
   const maxEv = Math.max(1, ...levels.flatMap((l) => GRADES.map((g) => d.steps[l].events_by_grade[g])));
   const gradeTotals = (g) => levels.reduce((n, l) => n + d.steps[l].events_by_grade[g], 0);
   const levelTotal = (l) => GRADES.reduce((n, g) => n + d.steps[l].events_by_grade[g], 0);
@@ -58,6 +59,7 @@ export async function dashboard(el) {
       <div class="kpi"><div class="label">P5 awarded this month</div><div class="big">${d.p5.awarded}</div><div class="sub">points given to students</div></div>
       <div class="kpi"><div class="label">P5 fined this month</div><div class="big">${d.p5.fined}</div><div class="sub">points taken</div></div>
       <div class="kpi"><div class="label">P5 spent this month</div><div class="big">${Math.max(0, d.p5.spent)}</div><div class="sub">in the store and on Rewards Day seats</div></div>
+      <div class="kpi"><div class="label">Restroom / water check-outs</div><div class="big">${d.breaks.today}</div><div class="sub">today \u2022 ${d.breaks.month} this month (${d.breaks.restroom} restroom, ${d.breaks.water} water) \u2022 ${d.breaks.out_now} out now</div></div>
       <div class="kpi"><div class="label">Top P5 this month</div><div class="big">${d.p5.top_category ? d.p5.top_category.emoji : '\u2014'}</div><div class="sub">${d.p5.top_category ? d.p5.top_category.name + ' \u2022 ' + d.p5.top_category.points + ' points' : 'No awards yet'}</div></div>
     </div>
 
@@ -107,6 +109,87 @@ export async function dashboard(el) {
         <a class="pill-btn" href="#/reward-report">Reward Day report</a>
         <a class="pill-btn" href="#/rewards">Rewards Day</a>
       </div></div>`);
+
+  $('#apply', el).addEventListener('click', () => { state.dashRange = { from: $('#df', el).value, to: $('#dt', el).value }; dashboard(el).catch(fail); });
+  $('#reset', el).addEventListener('click', () => { state.dashRange = { from: '', to: '' }; dashboard(el).catch(fail); });
+}
+
+const topUsers = (list, unit) => list.length
+  ? h`<ol class="toplist">${list.map((u) => h`<li><span>${u.name} <span class="muted">(${gl(u.grade)})</span></span><strong>${u.n}</strong></li>`)}</ol>`
+  : h`<div class="help">No ${unit} yet this month.</div>`;
+
+function teacherDashboard(el, d, r, first, greet, levels) {
+  const mine = d.mine;
+  mount(el, h`
+    <h1>Good ${greet}, ${first}! \ud83d\udc4b</h1>
+    <p class="muted">${state.me.settings.school_name} \u2022 Pioneer P5 Bank \u2022 ${d.year}</p>
+
+    <div class="card no-print"><h2><span class="emoji">\u26a1</span>Quick Actions</h2>
+      <div class="pills">
+        <a class="pill-btn primary" href="#/classes">My Classes</a>
+        <a class="pill-btn" href="#/record">Record a step</a>
+        <a class="pill-btn" href="#/p5">Award P5</a>
+        <a class="pill-btn" href="#/reward-report">Reward Day report</a>
+        <a class="pill-btn" href="#/rewards">Rewards Day</a>
+        <a class="pill-btn" href="#/breaks">Break Tracker</a>
+        <a class="pill-btn" href="#/equipment">Charger Log</a>
+        <a class="pill-btn" href="#/parents">Parent Letters</a>
+        <a class="pill-btn" href="#/logins">Student Logins</a>
+      </div></div>
+
+    ${d.banners.map((b) => h`<div class="banner ${b.kind}">${b.text} <a href="${b.link}">${b.link_text} \u2192</a></div>`)}
+
+    <div class="card no-print">
+      <div class="row">
+        <div><label for="df">From</label><input type="date" id="df" value="${r.from}"></div>
+        <div><label for="dt">To</label><input type="date" id="dt" value="${r.to}"></div>
+        <div class="row self-end"><button class="btn" id="apply">Apply dates</button><button class="btn" id="reset">Whole year</button></div>
+      </div>
+      <div class="help">These are the steps you gave. Each student is counted once per step level; total steps are shown underneath.</div>
+    </div>
+
+    <div class="kpi-grid">
+      ${levels.map((l) => {
+        const s = d.steps[l];
+        return h`<div class="kpi">
+          <div class="label">Step ${l}</div>
+          <div class="big">${s.students}</div>
+          <div class="sub">students \u2022 ${s.events} total step${s.events === 1 ? '' : 's'}</div>
+          <div class="grade-rows">${GRADES.map((g) => h`<div class="grade-row"><span>${gl(g)}</span><span class="num">${s.by_grade[g]}</span><div class="bar thin"><i data-w="${pct(s.by_grade[g], s.students)}"></i></div></div>`)}</div>
+        </div>`;
+      })}
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">P5 you awarded this month</div><div class="big">${d.p5.awarded}</div><div class="sub">points given to students</div></div>
+      <div class="kpi"><div class="label">P5 you fined this month</div><div class="big">${d.p5.fined}</div><div class="sub">points taken</div></div>
+      <div class="kpi"><div class="label">P5 spent this month</div><div class="big">${Math.max(0, d.p5.spent)}</div><div class="sub">by students in your classes</div></div>
+      <div class="kpi"><div class="label">Your top P5 this month</div><div class="big">${d.p5.top_category ? d.p5.top_category.emoji : '\u2014'}</div><div class="sub">${d.p5.top_category ? d.p5.top_category.name + ' \u2022 ' + d.p5.top_category.points + ' points' : 'No awards yet'}</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>\ud83d\udebb Restroom and water this month</h2>
+        <div class="big">${mine.breaks.month}</div>
+        <div class="sub muted">${mine.breaks.restroom} restroom \u2022 ${mine.breaks.water} water \u2022 your students and anyone you checked out</div>
+        <h3 class="mt16">Top users</h3>
+        ${topUsers(mine.breaks.top, 'breaks')}
+      </div>
+      <div class="card">
+        <h2>\ud83d\udd0c Chargers and computers this month</h2>
+        <div class="big">${mine.equipment.month}</div>
+        <div class="sub muted">${mine.equipment.charger} charger \u2022 ${mine.equipment.computer} computer</div>
+        <h3 class="mt16">Top users</h3>
+        ${topUsers(mine.equipment.top, 'check-outs')}
+      </div>
+    </div>
+
+    ${d.next_day ? h`<div class="card"><h2>\ud83c\udf9f\ufe0f Next Rewards Day: ${d.next_day.name}</h2>
+      <p class="muted">${fmtDate(d.next_day.reward_date)} \u2022 ${d.next_day.status === 'open' ? 'Booking is open' : 'Booking not open yet'}</p>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="label">Qualifiers booked</div><div class="big">${d.next_day.qualifiers_booked}</div><div class="sub">of ${d.next_day.qualifiers}</div></div>
+        <div class="kpi"><div class="label">Non-qualifiers</div><div class="big">${d.next_day.nonqualifiers}</div><div class="sub">${d.next_day.nonqualifiers_assigned} assigned to rooms</div></div>
+      </div></div>` : ''}`);
 
   $('#apply', el).addEventListener('click', () => { state.dashRange = { from: $('#df', el).value, to: $('#dt', el).value }; dashboard(el).catch(fail); });
   $('#reset', el).addEventListener('click', () => { state.dashRange = { from: '', to: '' }; dashboard(el).catch(fail); });
