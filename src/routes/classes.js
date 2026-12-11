@@ -82,6 +82,13 @@ add('GET', '/api/classes/:id', 'staff', async (c) => {
        FROM class_members m JOIN students s ON s.student_id = m.student_id
       WHERE m.class_id = ? AND s.active = 1 ORDER BY s.last_name, s.first_name`, cls.id);
   const desks = await all(c.env, 'SELECT id, x, y, kind, student_id FROM class_desks WHERE class_id = ? ORDER BY y, x', cls.id);
+  const out = await all(c.env,
+    `SELECT m.student_id, b.reason AS kind, b.left_at AS since FROM class_members m JOIN break_log b ON b.student_id = m.student_id
+      WHERE m.class_id = ? AND b.status = 'out'
+     UNION ALL
+     SELECT m.student_id, e.item AS kind, e.checked_out_at AS since FROM class_members m JOIN equipment_log e ON e.student_id = m.student_id
+      WHERE m.class_id = ? AND e.status = 'out'`, cls.id, cls.id);
+  for (const m of members) m.out = out.filter((o) => o.student_id === m.student_id).map((o) => ({ kind: o.kind, since: o.since }));
   return { class: publicClass(cls, owner && owner.name), members, desks };
 });
 

@@ -5,6 +5,7 @@
 import { add } from '../router.js';
 import { all, one, run, audit, getSettings } from '../lib/db.js';
 import { V, bad, todayStr, schoolYearOf, HttpError, isDate, lastNameOf } from '../lib/util.js';
+import { startBreak, WAIT_MESSAGE } from '../lib/breaks.js';
 import { hashTeacherPin } from '../lib/crypto.js';
 import { assertNotLocked, recordFailure, clearFailures } from '../lib/auth.js';
 
@@ -39,10 +40,12 @@ add('POST', '/api/student/break/start', 'student', async ({ env, student, body, 
   await clearFailures(env, keys[0]);
   const now = new Date();
   try {
-    await run(env,
-      'INSERT INTO break_log (student_id, reason, break_date, left_at, released_by, school_year) VALUES (?,?,?,?,?,?)',
-      student.student_id, reason, todayStr(env, now), now.toISOString(), t.id, schoolYearOf(todayStr(env, now)));
+    if (!(await startBreak(env, { studentId: student.student_id, reason, releasedBy: t.id, now }))) {
+      await audit(env, actor, 'break.blocked', `reason=${reason}`);
+      throw new HttpError(409, WAIT_MESSAGE);
+    }
   } catch (e) {
+    if (e instanceof HttpError) throw e;
     if (/UNIQUE/i.test(String(e && e.message))) throw bad('You are already out.');
     throw e;
   }

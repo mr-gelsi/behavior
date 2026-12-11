@@ -1,9 +1,10 @@
+import { separations } from './views-tools.js';
 import {
   state, api, h, raw, mount, $, $$, toast, fail, modal, confirmBox, fmtDate, fmtDT, parseCsv, normDate, downloadCsv, lastFirst, firstOf,
 } from './core.js';
 
 const loading = (el) => mount(el, h`<div class="spinner">Loading\u2026</div>`);
-const TABS = [['roster', 'Roster and PINs'], ['import', 'Import steps'], ['periods', 'Reward periods'], ['calendar', 'School calendar'], ['settings', 'Settings'], ['users', 'Staff users'], ['audit', 'Audit and export']];
+const TABS = [['roster', 'Roster and PINs'], ['import', 'Import steps'], ['periods', 'Reward periods'], ['calendar', 'School calendar'], ['separations', 'Keep apart'], ['settings', 'Settings'], ['users', 'Staff users'], ['audit', 'Audit and export']];
 
 export async function admin(el) {
   const tab = state.adminTab || 'roster';
@@ -12,7 +13,7 @@ export async function admin(el) {
     <div id="body"><div class="spinner">Loading\u2026</div></div>`);
   $$('.tabs button', el).forEach((b) => b.addEventListener('click', () => { state.adminTab = b.dataset.t; admin(el).catch(fail); }));
   const body = $('#body', el);
-  await ({ roster, import: importSteps, periods, calendar, settings, users, audit }[tab])(body, () => admin(el).catch(fail));
+  await ({ roster, import: importSteps, periods, calendar, separations, settings, users, audit }[tab])(body, () => admin(el).catch(fail));
 }
 
 // Excel exports dates as serial numbers in some cases.

@@ -47,7 +47,7 @@ You need a free **GitHub** account and a **Cloudflare** account. Turn on two-fac
 
 ### Step 2: Create the database
 
-> Run **all five** files in `migrations/` (`0001` to `0012`), in that order. The files contain no comments, so they paste cleanly into the D1 Console even though it joins everything onto one line.
+> Run **all five** files in `migrations/` (`0001` to `0013`), in that order. The files contain no comments, so they paste cleanly into the D1 Console even though it joins everything onto one line.
 
 1. In the Cloudflare dashboard, open **Storage & databases → D1** and click **Create database**. Name it exactly `behavior-tracker`.
 2. Copy its **Database ID**.
@@ -188,7 +188,7 @@ npm install
 cp .dev.vars.example .dev.vars     # then edit the two values
 npm run db:migrate:local
 npm run dev                        # opens http://localhost:8787
-npm test                           # 549 automated checks
+npm test                           # 588 automated checks
 ```
 
 Use Chrome or Firefox locally. Safari refuses sign-in cookies on plain `http://localhost`.
@@ -256,3 +256,11 @@ There is also a demo server with **fake** students for trying every screen: `nod
 ## New: coin sound effect
 
 The coin sound (`public/sfx/coins.mp3`) plays for teachers and admins whenever P5 tickets are **awarded**: on the P5 Points page, from a desk's + button, and when awarding a whole class. Fines and reversals are silent. A **Sound on / Sound off** button in the top bar turns it off or on. The choice is saved to each person's account, so it follows them to other computers. It is on by default, and the button plays the sound once when you switch it back on. Browsers sometimes block sound until the page has been clicked once. No new migration is needed.
+
+## New: student login resets, check-outs from the seating chart, keep-apart pairs
+
+**One more migration:** run `migrations/0013_separations.sql` once (console copy: `0013_separations_console.sql`). The full set is now `0001` to `0013`.
+
+- **Student Logins (menu, all staff):** search for a student, see whether they made their own password, and press **New temporary PIN**. Passwords and PINs are stored scrambled and can never be read back (by design, so a database leak cannot expose them), so the way to "update" one is to issue a new temporary PIN, shown once with Copy and Print buttons. The student is signed out, and creates a new password when they sign in with it. Teachers can reset students in their own classes; Admins and Office staff can reset any student. Every reset is in the audit log.
+- **Check a student out from the seating chart:** each desk has a door button. Choose **Restroom, Water, Charger or Computer**; no teacher PIN is needed because you are signed in. The desk shows who is out and for what, and the same window has **Mark back**. These entries appear in the Break Tracker and Charger Log with you as the approving teacher.
+- **Keep apart (Admin > Keep apart):** pick two students who must never be out of class (restroom or water) at the same time. If one is out, the other is told "Please wait" when they try on their own, and a teacher checking them out sees the same. The student is never told who the other student is. The check happens in one database step, so two students cannot slip out at the same instant. Chargers and computers are not affected.

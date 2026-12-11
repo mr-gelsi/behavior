@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { randomInt, targetRotation, sliceAtPointer, TAU } from './spinner-core.js';
 import { itemForm } from './views-p5.js';
 import { playCoins } from './sfx.js';
+import { deskCheckout, outLabel } from './views-tools.js';
 import { jobsTab } from './views-extras.js';
 
 const loading = (el) => mount(el, h`<div class="spinner">Loading\u2026</div>`);
@@ -169,11 +170,14 @@ async function seating(box, d, reload) {
         <div class="dtools">${tools}<button type="button" data-del="${k.key}" aria-label="Remove desk" title="Remove desk">\ud83d\uddd1</button></div></div>`;
     }
     if (!m) return h`<div class="desk empty" data-key="${k.key}" data-gx="${k.x}" data-gy="${k.y}" aria-label="Empty desk"><div class="dname">Empty</div></div>`;
-    return h`<div class="desk" data-key="${k.key}" data-gx="${k.x}" data-gy="${k.y}">
+    const outNow = (m.out || []);
+    return h`<div class="desk${outNow.length ? ' is-out' : ''}" data-key="${k.key}" data-gx="${k.x}" data-gy="${k.y}">
       <div class="dname" title="${m.first_name} ${m.last_name}">${shortName(m)}</div>
-      <div class="dbal">\u2b50 ${m.balance}</div>
+      ${outNow.length ? h`<div class="dout">${outNow.map((o) => outLabel(o)).join(' ')}</div>` : ''}
+      ${outNow.length ? '' : h`<div class="dbal">\u2b50 ${m.balance}</div>`}
       <div class="dbtns"><button type="button" class="dbtn plus" data-act="award" data-sid="${m.student_id}" aria-label="Award points to ${m.first_name} ${m.last_name}">+</button>
-        <button type="button" class="dbtn minus" data-act="fine" data-sid="${m.student_id}" aria-label="Fine points from ${m.first_name} ${m.last_name}">\u2212</button></div></div>`;
+        <button type="button" class="dbtn minus" data-act="fine" data-sid="${m.student_id}" aria-label="Fine points from ${m.first_name} ${m.last_name}">\u2212</button>
+        <button type="button" class="dbtn out" data-act="out" data-sid="${m.student_id}" aria-label="Check out ${m.first_name} ${m.last_name}" title="Check out: restroom, water, charger, computer">\ud83d\udeaa</button></div></div>`;
   };
 
   function paint() {
@@ -243,7 +247,7 @@ async function seating(box, d, reload) {
     const btn = t.closest('button');
     if (!btn) return;
     if (btn.dataset.mode) { edit = btn.dataset.mode === 'edit'; state.seatEdit = edit; pick = null; if (edit && !others) await loadOthers(); paint(); return; }
-    if (btn.dataset.act) { const m = members.get(Number(btn.dataset.sid)); if (m) deskReward(m, btn.dataset.act, paint); return; }
+    if (btn.dataset.act) { const m = members.get(Number(btn.dataset.sid)); if (m) { if (btn.dataset.act === 'out') deskCheckout(classId, m, reload); else deskReward(m, btn.dataset.act, paint); } return; }
     if (btn.id === 'print') { window.print(); return; }
     if (btn.id === 'clsAward' || btn.id === 'clsFine') { classReward(d, btn.id === 'clsAward' ? 'award' : 'fine', paint); return; }
     if (btn.id === 'save') {

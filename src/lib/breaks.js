@@ -1,5 +1,5 @@
 import { one, run } from './db.js';
-import { schoolYearOf } from './util.js';
+import { schoolYearOf, todayStr } from './util.js';
 
 export async function breakCounts(env, studentId, today, period) {
   const year = schoolYearOf(today);
@@ -22,3 +22,20 @@ export async function closeStaleBreaks(env) {
     "UPDATE break_log SET returned_at = left_at, status = 'returned', return_method = 'auto' WHERE status = 'out' AND left_at < ?",
     new Date(Date.now() - 3 * 3600 * 1000).toISOString());
 }
+
+// Starts a restroom/water break unless a student who must be kept apart from this one is out right now.
+// One statement, so two students cannot slip out in the same instant. Returns false when blocked.
+// (Throws a UNIQUE error if this student is already out.)
+export async function startBreak(env, { studentId, reason, releasedBy, now = new Date() }) {
+  const day = todayStr(env, now);
+  const r = await run(env,
+    `INSERT INTO break_log (student_id, reason, break_date, left_at, released_by, school_year)
+     SELECT ?, ?, ?, ?, ?, ?
+      WHERE NOT EXISTS (
+        SELECT 1 FROM break_log b JOIN student_separations p
+          ON (p.student_a = ? AND p.student_b = b.student_id) OR (p.student_b = ? AND p.student_a = b.student_id)
+         WHERE b.status = 'out')`,
+    studentId, reason, day, now.toISOString(), releasedBy, schoolYearOf(day), studentId, studentId);
+  return r.meta.changes === 1;
+}
+export const WAIT_MESSAGE = 'Please wait. You cannot leave right now. Try again in a few minutes.';

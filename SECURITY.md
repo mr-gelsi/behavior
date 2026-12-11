@@ -79,3 +79,8 @@ Student passwords are stored with the same slow, salted, secret-keyed hash as st
 - The site does not send email. Letters are drafts that a staff member copies or opens in their own email program, so nothing leaves the school's systems without a person sending it.
 - "Do not email" families show a warning and the email button is disabled. Restroom-exempt students never appear in the restroom report. Step notes are excluded from letters unless the teacher ticks the box.
 - Check your district's rules before storing parent emails here; many schools can export them from their student information system.
+
+## Student login resets and keep-apart pairs
+
+- Student passwords and PINs are hashed and cannot be viewed by anyone. Staff reset them instead: a new random temporary PIN is created, shown once to the person who reset it, never stored in readable form, and the student must choose a new password at their next sign-in. Teachers can only reset students in their own classes; Admins and Office accounts can reset any student; every reset is audited.
+- Keep-apart pairs are visible only to Admins. Students and teachers are told only to wait, never why or who.
